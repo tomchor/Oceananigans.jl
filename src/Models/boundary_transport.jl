@@ -92,6 +92,24 @@ initialize_side_transport(w, bc::FINFBC, ::Val{:top})    = (; top_transport = bc
 initialize_side_transport(velocity, ::Nothing, side) = NamedTuple()
 initialize_side_transport(velocity, bc, side) = NamedTuple()
 
+# Every `Field` on a distributed grid takes the next halo message tag, so every rank has to create the same `Field`s
+# in the same order (`check_field_tags`). Only the ranks that hold an open side create its transport and area `Field`s
+# (on the others that side borders another rank): a grid split along x into more than two ranks left the first and
+# last ranks three tags per west/east side ahead of the others, and every later `Field` then had different tags on
+# different ranks, so the ranks waited on each other forever at its first halo exchange. The ranks that created fewer
+# `Field`s skip the tags the others took; those `Field`s never exchange halos.
+field_tags(arch) = UInt64(0)
+field_tags(arch::Distributed) = arch.field_count[]
+
+synchronize_field_tags!(arch, tags_before) = nothing
+
+function synchronize_field_tags!(arch::Distributed, tags_before)
+    created = arch.field_count[] - tags_before
+    skipped = all_reduce(max, created, arch) - created
+    Threads.atomic_add!(arch.field_count, skipped)
+    return nothing
+end
+
 needs_transport_correction(::INFBC) = false
 needs_transport_correction(::NFBC) = true
 needs_transport_correction(::Nothing) = false
@@ -130,6 +148,8 @@ function initialize_boundary_transport(velocities::NamedTuple)
     v_bcs = v.boundary_conditions
     w_bcs = w.boundary_conditions
     arch = architecture(u.grid)
+
+    tags_before = field_tags(arch)
 
     boundary_transports = NamedTuple()
     right_scheme_boundaries = ()
@@ -210,6 +230,8 @@ function initialize_boundary_transport(velocities::NamedTuple)
                                                         right_scheme_boundaries,
                                                         total_area_scheme_boundaries,
                                                         total_area_pool_boundaries))
+
+    synchronize_field_tags!(arch, tags_before)
 
     # A global decision: a rank with no open faces still joins the sum in `open_boundary_inflow_transport`.
     number_of_scheme_boundaries = length(left_scheme_boundaries) + length(right_scheme_boundaries)
