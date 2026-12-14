@@ -321,9 +321,9 @@ function compute_coefficient_fields!(closure_fields, closure::DirectionallyAvera
         launch!(arch, grid, :xyz, _compute_Σ̄!, Σ̄, grid, velocities...)
 
         # Fill Σ, Σ̄ halos because the M tensor computation uses `filter`
-        # which reads from neighboring cells (including halo cells).
-        fill_halo_regions!(Σ; only_local_halos=true)
-        fill_halo_regions!(Σ̄; only_local_halos=true)
+        # which reads from neighboring cells (including halo cells), across ranks too.
+        fill_halo_regions!(Σ)
+        fill_halo_regions!(Σ̄)
 
         LM = closure_fields.LM
         MM = closure_fields.MM
@@ -423,9 +423,9 @@ function TurbulenceClosures.initialize_closure_fields!(closure_fields, closure::
     launch!(arch, grid, :xyz, _compute_Σ̄!, Σ̄, grid, u, v, w)
 
     # Fill Σ, Σ̄ halos because the M tensor computation uses `filter`
-    # which reads from neighboring cells (including halo cells).
-    fill_halo_regions!(Σ; only_local_halos=true)
-    fill_halo_regions!(Σ̄; only_local_halos=true)
+    # which reads from neighboring cells (including halo cells), across ranks too.
+    fill_halo_regions!(Σ)
+    fill_halo_regions!(Σ̄)
 
     𝒥ᴸᴹ  = closure_fields.𝒥ᴸᴹ
     𝒥ᴹᴹ  = closure_fields.𝒥ᴹᴹ
@@ -462,9 +462,9 @@ function TurbulenceClosures.step_closure_prognostics!(closure_fields, closure::L
         launch!(arch, grid, :xyz, _compute_Σ̄!, Σ̄, grid, u, v, w)
 
         # Fill Σ, Σ̄ halos because the M tensor computation uses `filter`
-        # which reads from neighboring cells (including halo cells).
-        fill_halo_regions!(Σ; only_local_halos=true)
-        fill_halo_regions!(Σ̄; only_local_halos=true)
+        # which reads from neighboring cells (including halo cells), across ranks too.
+        fill_halo_regions!(Σ)
+        fill_halo_regions!(Σ̄)
 
         parent(closure_fields.𝒥ᴸᴹ⁻) .= parent(closure_fields.𝒥ᴸᴹ)
         parent(closure_fields.𝒥ᴹᴹ⁻) .= parent(closure_fields.𝒥ᴹᴹ)
