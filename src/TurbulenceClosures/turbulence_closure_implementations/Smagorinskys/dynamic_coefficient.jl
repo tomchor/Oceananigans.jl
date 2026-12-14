@@ -481,6 +481,12 @@ function TurbulenceClosures.step_closure_prognostics!(closure_fields, closure::L
 
         launch!(arch, grid, :xyz,
                 _lagrangian_average_LM_MM!, 𝒥ᴸᴹ, 𝒥ᴹᴹ, 𝒥ᴸᴹ⁻, 𝒥ᴹᴹ⁻, 𝒥ᴸᴹ_min, Σ, Σ̄, grid, Δt_lagrangian, u, v, w)
+
+        # The next update interpolates 𝒥ᴸᴹ and 𝒥ᴹᴹ upstream, into their halos, and on a distributed
+        # grid νₑ is also computed in the first halo cell next to another rank. `update_state!` fills
+        # only their local halos, so exchange them across ranks here.
+        fill_halo_regions!(𝒥ᴸᴹ)
+        fill_halo_regions!(𝒥ᴹᴹ)
     end
 
     return nothing
