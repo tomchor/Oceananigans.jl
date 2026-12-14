@@ -23,7 +23,13 @@ function Fields.Field(loc::Tuple{<:LX, <:LY, <:LZ}, grid::DistributedGrid, data,
 
     arch = architecture(grid)
     rank = arch.local_rank
-    local_bcs = inject_halo_communication_boundary_conditions(global_bcs, loc, rank, arch.connectivity, topology(grid))
+
+    # A window along a partitioned direction holds no halos there, so it exchanges none along it: it keeps its
+    # windowed (absent) boundary conditions on those sides. Halo communication would read and overwrite cells of the
+    # window itself (or fail out of bounds on a window narrower than the halo), as with the windowed outputs of a
+    # NetCDFWriter, which writes a slice, or the interior without halos, through a window.
+    communicating_loc = map((ℓ, i) -> i isa Colon ? ℓ : nothing, loc, indices)
+    local_bcs = inject_halo_communication_boundary_conditions(global_bcs, communicating_loc, rank, arch.connectivity, topology(grid))
     buffers = communication_buffers(grid, data, local_bcs)
 
     return Field{LX, LY, LZ}(grid, data, local_bcs, indices, op, status, buffers)
